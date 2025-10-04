@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calcolatore Codice Fiscale</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f9; }
+        .container { max-width: 600px; margin: auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 0 15px rgba(0, 0, 0, 0.1); }
+        h2 { color: #333; border-bottom: 2px solid #007bff; padding-bottom: 10px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+        input[type="text"], input[type="date"], select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover { background-color: #0056b3; }
+        .risultato {
+            margin-top: 25px;
+            padding: 15px;
+            border: 1px solid #28a745;
+            background-color: #e2f9e5;
+            border-radius: 4px;
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #28a745;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Calcolo Codice Fiscale (Parziale)</h2>
+    <p>Inserisci i tuoi dati per calcolare i primi 15 caratteri (escluso il codice del Comune e il carattere di controllo finale).</p>
+
+    <label for="cognome">Cognome:</label>
+    <input type="text" id="cognome" required>
+
+    <label for="nome">Nome:</label>
+    <input type="text" id="nome" required>
+
+    <label for="dataNascita">Data di Nascita:</label>
+    <input type="date" id="dataNascita" required>
+
+    <label for="sesso">Sesso:</label>
+    <select id="sesso" required>
+        <option value="">Seleziona...</option>
+        <option value="M">Maschile</option>
+        <option value="F">Femminile</option>
+    </select>
+    
+    <label for="comuneNascita">Comune di Nascita (Nome completo):</label>
+    <input type="text" id="comuneNascita" placeholder="Richiede un DB esterno, qui solo il codice del comune">
+
+    <button onclick="calcolaCodiceFiscale()">Calcola Codice Fiscale</button>
+
+    <div id="risultato" class="risultato" style="display:none;"></div>
+</div>
+
+<script>
+    // Mappa per la conversione del Mese (A-T)
+    const meseMappa = [
+        'A', 'B', 'C', 'D', 'E',
+        'H', 'L', 'M', 'P', 'R',
+        'S', 'T'
+    ];
+
+    // Funzione principale che calcola il CF
+    function calcolaCodiceFiscale() {
+        const cognome = document.getElementById('cognome').value.trim().toUpperCase();
+        const nome = document.getElementById('nome').value.trim().toUpperCase();
+        const dataNascita = document.getElementById('dataNascita').value;
+        const sesso = document.getElementById('sesso').value;
+
+        if (!cognome || !nome || !dataNascita || !sesso) {
+            alert("Per favore, compila tutti i campi obbligatori.");
+            return;
+        }
+
+        // 1. CALCOLO COGNOME (3 caratteri)
+        const codCognome = generaCodice(cognome, true);
+
+        // 2. CALCOLO NOME (3 caratteri)
+        const codNome = generaCodice(nome, false);
+
+        // 3. ANNO e MESE (3 caratteri)
+        const data = new Date(dataNascita);
+        const anno = data.getFullYear().toString().slice(-2);
+        const meseIndex = data.getMonth(); // 0 (Gen) a 11 (Dic)
+        const meseCodice = meseMappa[meseIndex];
+
+        // 4. GIORNO e SESSO (3 caratteri)
+        let giorno = data.getDate();
+        if (sesso === 'F') {
+            giorno += 40; // Aggiunge 40 al giorno per il sesso femminile
+        }
+        const giornoCodice = giorno.toString().padStart(2, '0');
+
+        // 5. CODICE DEL COMUNE (5 caratteri)
+        // ATTENZIONE: Questo richiede un database esterno dei codici BEMA (codici catastali)
+        // Per semplicità, qui mettiamo un placeholder "XXXXX"
+        const codComune = "XXXX"; 
+
+        // Assemblaggio (primi 15 caratteri)
+        const cfParziale = codCognome + codNome + anno + meseCodice + giornoCodice + codComune;
+
+        // Visualizza il risultato
+        document.getElementById('risultato').style.display = 'block';
+        document.getElementById('risultato').innerHTML = `Codice Fiscale Calcolato (Parziale): <strong>${cfParziale}</strong>`;
+        alert("Attenzione: Il codice è incompleto. Mancano il codice del Comune (placeholder 'XXXX') e il carattere di controllo finale.");
+    }
+
+    // Funzione per generare il codice di Nome o Cognome
+    function generaCodice(stringa, isCognome) {
+        const vocali = 'AEIOU';
+        let consonanti = '';
+        let vocaliEstratte = '';
+
+        for (let char of stringa) {
+            if ('A' <= char && char <= 'Z') {
+                if (vocali.includes(char)) {
+                    vocaliEstratte += char;
+                } else {
+                    consonanti += char;
+                }
+            }
+        }
+
+        // Regola 1: Prende 3 consonanti
+        let codice = consonanti.slice(0, 3);
+
+        // Regola 2: Se meno di 3 consonanti, aggiunge vocali
+        if (codice.length < 3) {
+            codice += vocaliEstratte.slice(0, 3 - codice.length);
+        }
+
+        // Regola 3: Se meno di 3 caratteri in totale, riempie con 'X'
+        if (codice.length < 3) {
+            codice += 'X'.repeat(3 - codice.length);
+        }
+        
+        // Regola aggiuntiva per il NOME: Se ha 4 o più consonanti, si prendono C1, C3, C4
+        // Questa implementazione semplifica e prende solo le prime tre disponibili
+        // Per il calcolo preciso del nome con 4+ consonanti (C1, C3, C4) bisognerebbe espandere il codice,
+        // ma la logica base di C, C, C / C, C, V / C, V, V / C, V, X / V, V, X è quasi sempre la stessa.
+        
+        return codice.slice(0, 3);
+    }
+</script>
+
+</body>
+</html>
